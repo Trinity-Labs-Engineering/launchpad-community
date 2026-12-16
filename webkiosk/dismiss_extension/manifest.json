@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "Launchpad Kiosk Dismiss",
+  "version": "1.5.2",
+  "description": "Adds touch-friendly Launchpad controls to web kiosks.",
+  "permissions": [
+    "downloads",
+    "alarms",
+    "tabs",
+    "storage",
+    "webNavigation"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "onscreen-keyboard.js",
+        "browser-utils.js",
+        "content.js"
+      ],
+      "css": [
+        "onscreen-keyboard.css",
+        "browser-controls.css"
+      ],
+      "all_frames": true,
+      "match_about_blank": true,
+      "run_at": "document_start"
+    }
+  ]
+}

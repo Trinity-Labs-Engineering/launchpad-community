@@ -1,0 +1,1 @@
+"""Shared Launchpad UI components."""

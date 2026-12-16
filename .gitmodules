@@ -1,0 +1,3 @@
+[submodule "appman"]
+	path = appman
+	url = https://github.com/Trinity-Labs-Engineering/appman-community.git

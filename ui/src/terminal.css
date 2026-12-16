@@ -1,0 +1,167 @@
+.terminal-app {
+  --nav-button-height: clamp(52px, 6vw, 68px);
+  position: fixed;
+  inset: 0;
+  z-index: 2400;
+  display: flex;
+  flex-direction: column;
+  background: var(--app-surface);
+  color: var(--app-text-primary);
+  overflow: hidden;
+}
+
+/*
+ * The keyboard is an overlay for the app. When it is visible, the terminal
+ * viewport stops at its top edge, while JavaScript keeps xterm's font fixed.
+ */
+.terminal-controls {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+}
+
+.terminal-app .terminal-controls-toggle {
+  --nav-button-height: clamp(52px, 5vw, 64px);
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  inline-size: calc(var(--nav-button-height) + 12px);
+  padding-inline-end: 12px;
+  background: var(--app-surface);
+}
+
+.terminal-app .terminal-controls-toggle:hover {
+  background: color-mix(in srgb, var(--app-surface), white 6%);
+}
+
+.terminal-app--touch-idle .terminal-controls-toggle {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Preserve the character under xterm's cursor, hiding only its decoration.
+ * Do not send cursor-mode escapes: the shell application owns those modes.
+ */
+.terminal-app--touch-idle .xterm .xterm-cursor {
+  animation: none !important;
+  background-color: transparent !important;
+  color: inherit !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.top-nav.terminal-toolbar {
+  --nav-title-space: clamp(170px, 24vw, 355px);
+  --nav-button-width: clamp(54px, calc((100vw - var(--nav-title-space) - 2 * var(--nav-edge-padding)) / 12), 100px);
+  --nav-side-width: calc(6 * var(--nav-button-width) + var(--nav-edge-padding));
+}
+
+.terminal-toolbar-heading {
+  grid-area: title;
+  align-self: center;
+  min-width: 0;
+  text-align: center;
+}
+
+.terminal-toolbar-heading .top-nav-title {
+  display: block;
+  padding: 0 8px;
+  overflow: hidden;
+  font-size: clamp(20px, 2.5vw, 28px);
+  text-overflow: ellipsis;
+  text-wrap: nowrap;
+}
+
+.terminal-zoom {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  color: var(--app-text-secondary);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.terminal-zoom input {
+  width: 106px;
+  height: 40px;
+  margin: 0;
+  accent-color: var(--app-highlight);
+  touch-action: none;
+}
+
+.terminal-toolbar .top-nav-groups .nav-button {
+  font-size: clamp(16px, 2vw, 24px);
+}
+
+.nav-button.terminal-interrupt { color: var(--tone-color); }
+
+.terminal-toolbar .top-nav-actions .nav-button {
+  flex-direction: column;
+  gap: 3px;
+  font-size: clamp(12px, 1.4vw, 16px);
+  line-height: 1;
+}
+
+.terminal-toolbar .top-nav-actions .nav-button svg {
+  width: calc(0.48 * var(--nav-button-height));
+  height: calc(0.48 * var(--nav-button-height));
+}
+
+@media (min-width: 1280px) {
+  .terminal-toolbar .top-nav-actions .nav-button span { white-space: nowrap; }
+}
+
+.terminal-app .nav-button:is([aria-pressed="true"], [aria-expanded="true"]),
+.terminal-app .nav-button:is([aria-pressed="true"], [aria-expanded="true"]):hover {
+  background: var(--tone-color, var(--app-highlight));
+  color: var(--app-surface);
+}
+
+.terminal-extra-keys {
+  --nav-button-height: 52px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+  max-height: 24vh;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--app-border);
+  touch-action: pan-y;
+}
+
+@media (max-width: 959px) {
+  .top-nav.terminal-toolbar {
+    --nav-button-width: 0px;
+    --nav-edge-padding: 0px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    grid-template-areas: "title actions" "groups groups";
+    grid-template-rows: none;
+  }
+
+  .terminal-toolbar > nav > .nav-button { flex-grow: 1; }
+}
+
+@media (max-width: 540px) {
+  .top-nav.terminal-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "title" "actions" "groups";
+  }
+}
+
+/* FitAddon measures this box directly, so keep its inset outside the box. */
+.terminal-screen { flex: 1; min-height: 0; min-width: 0; margin: 8px; }
+.terminal-screen .xterm { height: 100%; }
+.terminal-error { padding: 8px 16px; color: #ffb4b4; font: 20px sans-serif; }
+
+.terminal-debug-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(18, 18, 18, 0.82);
+}
+
+.terminal-debug-dialog p { margin: 0; }
+.terminal-debug-dialog .terminal-debug-error { color: var(--app-error); }

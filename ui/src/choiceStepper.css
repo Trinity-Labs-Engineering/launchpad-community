@@ -1,0 +1,35 @@
+.choice-stepper {
+  display: grid;
+  grid-template-columns: clamp(48px, 18%, 100px) minmax(0, 1fr) clamp(48px, 18%, 100px);
+  align-items: stretch;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--app-border, #ffffff26);
+  border-radius: 18px;
+  background: var(--app-surface, #121212);
+  color: white;
+}
+.choice-stepper > span {
+  align-self: center;
+  padding: 4px 8px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.choice-stepper > button {
+  display: grid;
+  place-items: center;
+  min-width: 48px;
+  min-height: 64px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: rgb(255 255 255 / 80%);
+  background: #101010;
+  touch-action: manipulation;
+}
+.choice-stepper > button:first-child { border-right: 1px solid var(--app-border, #ffffff26); }
+.choice-stepper > button:last-child { border-left: 1px solid var(--app-border, #ffffff26); }
+.choice-stepper > button svg { width: 40px; height: 40px; }
+.choice-stepper > button:active:not(:disabled) { background: #343434; color: white; }
+.choice-stepper > button:disabled { opacity: .4; }
+.choice-stepper > button:focus-visible { outline: 3px solid var(--app-highlight, #F15025); outline-offset: -4px; }

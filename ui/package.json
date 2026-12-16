@@ -1,0 +1,34 @@
+{
+  "name": "artemis-launchpad-ui",
+  "private": true,
+  "version": "1.0.0",
+  "license": "GPL-2.0-or-later",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "test:ssh-setup": "node tests/sshSetup.smoke.mjs",
+    "test:audio-buffer": "node tests/audioBuffer.smoke.mjs",
+    "test:terminal-zoom": "node tests/terminalZoom.smoke.mjs",
+    "test:browser-routing": "node tests/browserDownloadRouting.smoke.mjs",
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "build:webkiosk-osk": "vite build --config vite.webkiosk-osk.config.ts",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "dependencies": {
+    "@artemis-os/on-screen-keyboard": "file:../../onscreen-keyboard",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
+    "lucide-react": "^1.21.0",
+    "qrcode.react": "^4.2.0",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.2",
+    "typescript": "^6.0.3",
+    "vite": "^8.0.16"
+  }
+}

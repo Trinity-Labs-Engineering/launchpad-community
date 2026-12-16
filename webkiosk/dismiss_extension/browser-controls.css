@@ -1,0 +1,100 @@
+/* Hide the page's outer scrollbar without disabling touch or programmatic scrolling. */
+html[data-launchpad-browser],
+html[data-launchpad-browser] > body {
+  scrollbar-width: none !important;
+}
+
+html[data-launchpad-browser]::-webkit-scrollbar,
+html[data-launchpad-browser] > body::-webkit-scrollbar {
+  display: none !important;
+}
+
+/* Reserve space in the website's own layout, in page CSS pixels. Chromium's
+   page zoom is accounted for when the content script publishes the inset. */
+html[data-launchpad-browser] {
+  padding-top: calc(var(--launchpad-original-padding-top, 0px) + var(--launchpad-toolbar-inset, 0px)) !important;
+  scroll-padding-top: calc(var(--launchpad-original-scroll-padding-top, 0px) + var(--launchpad-toolbar-inset, 0px)) !important;
+}
+
+html[data-launchpad-resizing] {
+  overflow-anchor: none !important;
+}
+
+/* Fixed/sticky site headers do not participate in normal page flow. Keep them
+   below the browser bar too, including full-height fixed application panels. */
+html[data-launchpad-browser] [data-launchpad-pinned="fixed"],
+html[data-launchpad-browser] [data-launchpad-pinned="sticky"] {
+  top: calc(var(--launchpad-original-top, 0px) + var(--launchpad-toolbar-inset, 0px)) !important;
+}
+
+html[data-launchpad-browser] [data-launchpad-pinned="fixed"],
+html[data-launchpad-browser] [data-launchpad-pinned="bottom"] {
+  max-height: min(var(--launchpad-original-max-height, 100dvh), calc(100dvh - var(--launchpad-toolbar-inset, 0px) - max(0px, var(--launchpad-original-top, 0px)))) !important;
+}
+
+/* The address form is slotted into the toolbar but stays in light DOM so the
+   shared OSK sees the input, selection and form submission normally. */
+#launchpad-kiosk-controls > .launchpad-address-form,
+#launchpad-kiosk-controls > .launchpad-address-form > * {
+  all: initial;
+  box-sizing: border-box;
+  font-family: Inter, Arial, Helvetica, sans-serif;
+  color: #f3f4f6;
+  pointer-events: auto;
+}
+
+#launchpad-kiosk-controls > .launchpad-address-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 88px;
+  margin: 0;
+}
+
+#launchpad-kiosk-controls > .launchpad-address-form > input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 80px;
+  padding: 12px 16px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: #101114;
+  font-size: 26px;
+  line-height: 36px;
+  text-overflow: ellipsis;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+#launchpad-kiosk-controls > .launchpad-address-form > input:focus {
+  border-color: #ff9500;
+  outline: 0;
+}
+
+#launchpad-kiosk-controls > .launchpad-address-form > input[aria-invalid="true"] {
+  border-color: #fda4af;
+}
+
+#launchpad-kiosk-controls > .launchpad-address-form > button {
+  flex-shrink: 0;
+  min-width: 88px;
+  height: 88px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: #34373c;
+  font-size: 24px;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#launchpad-kiosk-controls > .launchpad-address-form > .address-go {
+  color: #111;
+  background: #ff9500;
+}
+
+#launchpad-kiosk-controls:not([data-address-editing="true"]) > .launchpad-address-form > button {
+  display: none;
+}

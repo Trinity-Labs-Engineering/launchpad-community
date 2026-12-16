@@ -1,0 +1,226 @@
+.release-notes-dialog {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: var(--app-surface);
+  color: var(--app-text-primary);
+  font: inherit;
+  --release-accent: #f15025;
+  --release-arrow-size: clamp(68px, 15vh, 128px);
+}
+
+.release-notes-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) var(--release-arrow-size);
+}
+
+.release-notes-header {
+  padding: 18px 36px 15px;
+  text-align: center;
+  border-bottom: 2px solid var(--app-border);
+}
+
+.release-notes-header h2 {
+  margin: 0;
+  font-size: clamp(30px, 6.6vh, 56px);
+  line-height: 1.08;
+}
+
+.release-notes-header p {
+  margin: 6px 0 0;
+  color: var(--app-text-secondary);
+  font-size: clamp(17px, 3vh, 24px);
+}
+
+.release-notes-header p:empty {
+  display: none;
+}
+
+.release-notes-page {
+  display: grid;
+  grid-template-columns: minmax(0, 980px);
+  grid-template-rows: minmax(0, 1fr);
+  justify-content: center;
+  align-items: center;
+  min-height: 0;
+  gap: 32px;
+  padding: 16px 40px;
+  touch-action: pan-y;
+}
+
+.release-notes-page[data-illustrated="true"] {
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+}
+
+.release-notes-copy {
+  box-sizing: border-box;
+  max-height: 100%;
+  padding: 4px;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  overflow-wrap: anywhere;
+}
+
+.release-notes-copy::-webkit-scrollbar {
+  display: none;
+}
+
+.release-notes-copy h3 {
+  margin: 0 0 16px;
+  font-size: clamp(25px, 5.6vh, 44px);
+  line-height: 1.08;
+}
+
+.release-notes-copy ul {
+  margin: 0;
+  padding-inline-start: 1.15em;
+  list-style: disc outside;
+  font-size: clamp(20px, 3.8vh, 34px);
+  line-height: 1.18;
+}
+
+.release-notes-page[data-illustrated="false"] ul {
+  font-size: clamp(22px, 4.6vh, 38px);
+}
+
+.release-notes-copy li + li {
+  margin-top: 0.55em;
+}
+
+.release-notes-copy li::marker {
+  color: var(--release-accent);
+}
+
+.release-notes-picture {
+  position: relative;
+  margin: 0;
+  width: 100%;
+  line-height: 0;
+  outline: 2px solid var(--app-border);
+}
+
+.release-notes-picture img {
+  display: block;
+  width: 100%;
+  user-select: none;
+}
+
+.release-notes-picture span {
+  position: absolute;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  border: 4px solid #ff343c;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #121212, inset 0 0 0 2px #121212;
+  pointer-events: none;
+}
+
+.release-notes-footer {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 26px;
+}
+
+.release-notes-position {
+  color: var(--app-text-secondary);
+  font-size: clamp(20px, 3.8vh, 29px);
+  font-variant-numeric: tabular-nums;
+}
+
+.release-notes-dialog button {
+  touch-action: manipulation;
+  font: inherit;
+  cursor: pointer;
+}
+
+.release-notes-dialog :focus-visible {
+  outline: 3px solid var(--app-text-primary);
+  outline-offset: -5px;
+}
+
+.release-notes-header h2:focus {
+  outline: none;
+}
+
+.release-notes-footer .release-notes-done {
+  min-width: 146px;
+  min-height: 58px;
+  padding: 8px 24px;
+  border: 0;
+  border-radius: 14px;
+  color: #fff;
+  background: var(--release-accent);
+  font-size: clamp(20px, 3.8vh, 29px);
+}
+
+.release-notes-footer .release-notes-arrow {
+  position: absolute;
+  bottom: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: var(--release-arrow-size);
+  height: var(--release-arrow-size);
+  padding: 0;
+  border: 3px solid var(--launchpad-frame-border, var(--app-border));
+  background: var(--app-surface);
+  color: var(--app-text-primary);
+  font-size: clamp(15px, 2.9vh, 22px);
+}
+
+.release-notes-arrow--previous {
+  left: 0;
+  border-top-right-radius: 100%;
+  text-indent: -9px;
+}
+
+.release-notes-arrow--next {
+  right: 0;
+  border-top-left-radius: 100%;
+  text-indent: 9px;
+}
+
+.release-notes-arrow svg {
+  width: calc(var(--release-arrow-size) * 0.39);
+  fill: currentColor;
+  transform: translateY(9%);
+}
+
+.release-notes-arrow--previous svg {
+  margin-right: 14px;
+}
+
+.release-notes-arrow--next svg {
+  margin-left: 14px;
+}
+
+.release-notes-arrow:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.release-notes-done:active,
+.release-notes-arrow:not(:disabled):active {
+  filter: brightness(0.8);
+}
+
+.release-notes-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
