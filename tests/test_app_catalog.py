@@ -1,12 +1,35 @@
 from __future__ import annotations
 
 import os
+import tempfile
+from pathlib import Path
 import unittest
 from unittest import mock
 
-from webkiosk.app_catalog import APP_BY_ID, installed_app_specs, visible_app_catalog
+from webkiosk.app_catalog import APP_BY_ID, _catalog_release, installed_app_specs, visible_app_catalog
 from webkiosk.process_runner import launch_application
 from webkiosk.website_catalog import WEBSITE_CATALOG
+
+
+class CatalogReleaseTests(unittest.TestCase):
+    def test_checkout_versions_take_precedence_over_installed_snapshot(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, "RELEASE_NOTES.md").write_text(
+                "# Version Number\nArtemis-OS 2.0.0\nHouston Armstrong 3.0\n"
+                "Launchpad 4.0\n# Changes\n- Example.\n", encoding="utf-8")
+            with mock.patch.dict(os.environ, {"ARTEMIS_REPO_ROOT": directory}), \
+                    mock.patch("webkiosk.app_catalog.load_release_notes", return_value={
+                        "houstonVersion": "Old", "launchpadVersion": "Old"}):
+                release = _catalog_release()
+        self.assertEqual(release["houstonVersion"], "Armstrong 3.0")
+        self.assertEqual(release["launchpadVersion"], "4.0")
+
+    def test_installed_snapshot_is_used_without_a_document(self) -> None:
+        snapshot = {"houstonVersion": "Armstrong 3.0", "launchpadVersion": "4.0"}
+        with tempfile.TemporaryDirectory() as directory, \
+                mock.patch.dict(os.environ, {"ARTEMIS_REPO_ROOT": directory}), \
+                mock.patch("webkiosk.app_catalog.load_release_notes", return_value=snapshot):
+            self.assertEqual(_catalog_release(), snapshot)
 
 
 class ManagedAudioCatalogTests(unittest.TestCase):

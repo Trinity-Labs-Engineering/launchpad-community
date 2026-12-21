@@ -14,15 +14,12 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 
 
 def _catalog_release() -> dict:
-    installed = load_release_notes() or {}
-    if "launchpadVersion" in installed and "houstonVersion" in installed:
-        return installed
-    # A standalone development checkout has no image-embedded metadata.
+    # Prefer the checkout so development builds reflect its release document.
     repo_root = Path(os.environ.get("ARTEMIS_REPO_ROOT") or ROOT_DIR.parent.parent)
     try:
         return read_document(repo_root / "RELEASE_NOTES.md")
     except (OSError, ValueError):
-        return installed
+        return load_release_notes() or {}
 
 
 IMAGE_RELEASE = _catalog_release()
