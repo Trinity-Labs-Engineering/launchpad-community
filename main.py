@@ -61,7 +61,7 @@ from webkiosk.osk_manager import hide_system_osk, show_system_osk
 from webkiosk.process_runner import groovebox_runtime_ready, houston_runtime_ready, launch_application, open_kiosk_url, read_houston_loading_status, run_script_action
 from webkiosk.settings import claim_houston_boot_launch, load_footswitch_uart_enabled, load_houston_launch_at_boot, save_footswitch_uart_enabled, save_houston_launch_at_boot
 from webkiosk.storage_report import storage_report
-from webkiosk import led_calibration, device_language
+from webkiosk import led_calibration, device_language, display_brightness
 from webkiosk.system_power import SystemPowerBusy, SystemPowerError, SystemPowerManager
 from webkiosk.online_updates import OnlineUpdateManager, OnlineUpdateError, installed_version
 from webkiosk.update_manager import UpdateJobError, UpdateManager
@@ -1263,6 +1263,9 @@ class LaunchpadRequestHandler(BaseHTTPRequestHandler):
         if parsed.path == "/api/updates/status":
             self.handle_update_status()
             return
+        if parsed.path == "/api/system/keyboard-layout":
+            self.send_json({"layout": device_language.read_keyboard_layout()})
+            return
         if parsed.path == "/api/system/language":
             self.send_json({"language": device_language.read_language()})
             return
@@ -1774,6 +1777,16 @@ class LaunchpadRequestHandler(BaseHTTPRequestHandler):
             self.handle_update_reboot()
             return
 
+        if path_parts == ["api", "system", "keyboard-layout"]:
+            try:
+                device_language.save_keyboard_layout(body.get("layout"))
+                self.send_json({"layout": body["layout"]})
+            except ValueError as exc:
+                self.send_error_json(HTTPStatus.BAD_REQUEST, str(exc))
+            except OSError as exc:
+                self.send_error_json(HTTPStatus.SERVICE_UNAVAILABLE, str(exc))
+            return
+
         if path_parts == ["api", "system", "language"]:
             try:
                 device_language.save_language(body.get("language"))
@@ -1955,7 +1968,7 @@ class LaunchpadRequestHandler(BaseHTTPRequestHandler):
             or path == "/api/updates/status"
             or path in ("/api/updates/release-notes/dismiss", "/api/updates/release-notes/claim")
             or path == "/api/system/reboot"
-            or path in ("/api/system/led-calibration", "/api/system/language")
+            or path in ("/api/system/led-calibration", "/api/system/language", "/api/system/keyboard-layout")
             or path == "/api/system/ssh"
             or path.startswith("/api/system/ssh/")
             or path == "/api/system/temperature"
@@ -1972,7 +1985,8 @@ class LaunchpadRequestHandler(BaseHTTPRequestHandler):
 
     def _is_houston_system_request(self, path: str) -> bool:
         return (
-            path in ("/api/system/houston-settings", "/api/updates/release-notes/claim",
+            path in ("/api/system/houston-settings", "/api/system/keyboard-layout",
+                     "/api/updates/release-notes/claim",
                      "/api/updates/online", "/api/updates/online/boot-check")
             and bool(self.headers.get("Origin"))
             and self.headers.get("Sec-Fetch-Site") != "cross-site"
@@ -3115,6 +3129,8 @@ def main() -> int:
     complete_pending_browser_reset()
     with startup_span("state-directories"):
         ensure_houston_user_dirs()
+    with startup_span("display-brightness"):
+        display_brightness.restore_display_brightness()
     with startup_span("log-maintenance"):
         prune_logs()
     with startup_span("http-server"):

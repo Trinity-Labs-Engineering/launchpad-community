@@ -1785,6 +1785,41 @@ class FileApiTests(unittest.TestCase):
         self.assertEqual(status_code, 404)
         self.assertFalse(payload["ok"])
 
+    def test_houston_can_read_and_save_keyboard_layout_but_external_sites_cannot(self):
+        endpoint = "/api/system/keyboard-layout"
+        houston = {"Origin": "http://127.0.0.1:5173", "Sec-Fetch-Site": "same-site"}
+        preflight = Request(self.base_url + endpoint, method="OPTIONS", headers={
+            **houston, "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        })
+        with urlopen(preflight, timeout=3) as response:
+            self.assertEqual(response.status, 204)
+            self.assertEqual(response.headers["Access-Control-Allow-Origin"], "*")
+        self.assertEqual(self.request(endpoint, headers=houston), (200, {"layout": "automatic"}))
+        self.assertEqual(self.request(endpoint, {"layout": "azerty"}, headers=houston), (200, {"layout": "azerty"}))
+        self.assertEqual(self.request(endpoint, headers=houston), (200, {"layout": "azerty"}))
+        for headers in (
+            {"Origin": "https://example.com", "Sec-Fetch-Site": "cross-site"},
+            {"Origin": "http://127.0.0.1:9999", "Sec-Fetch-Site": "same-site"},
+            {"Origin": "http://127.0.0.1:5173", "Sec-Fetch-Site": "cross-site"},
+        ):
+            with self.assertRaises(HTTPError) as denied:
+                urlopen(Request(self.base_url + endpoint, method="OPTIONS", headers=headers), timeout=3)
+            self.assertEqual(denied.exception.code, 403)
+            self.assertEqual(self.request(endpoint, headers=headers)[0], 403)
+            self.assertEqual(self.request(endpoint, {"layout": "dvorak"}, headers=headers)[0], 403)
+        self.assertEqual(launchpad_main.device_language.read_keyboard_layout(), "azerty")
+
+    def test_keyboard_layout_persists_and_rejects_invalid_values(self):
+        endpoint = "/api/system/keyboard-layout"
+        self.assertEqual(self.request(endpoint), (200, {"layout": "automatic"}))
+        for layout in ("qwerty", "azerty", "dvorak", "alphabetical"):
+            self.assertEqual(self.request(endpoint, {"layout": layout}), (200, {"layout": layout}))
+            self.assertEqual(self.request(endpoint), (200, {"layout": layout}))
+        self.assertEqual(self.request(endpoint, {"layout": "../invalid"})[0], 400)
+        self.assertEqual(self.request(endpoint), (200, {"layout": "alphabetical"}))
+        self.assertEqual(launchpad_main.device_language.keyboard_layout_file().read_text().strip(), "alphabetical")
+
     def test_device_language_is_stored_with_houston_device_settings(self):
         endpoint = "/api/system/language"
         self.assertEqual(self.request(endpoint), (200, {"language": "en"}))

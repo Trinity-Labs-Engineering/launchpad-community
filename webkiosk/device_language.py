@@ -35,3 +35,34 @@ def save_language(language):
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
+
+
+KEYBOARD_LAYOUTS = {"automatic", "qwerty", "azerty", "dvorak", "alphabetical"}
+
+def keyboard_layout_file():
+    return houston_data_dir() / "state/device/keyboard-layout"
+
+def read_keyboard_layout():
+    try:
+        layout = keyboard_layout_file().read_text().strip()
+        return layout if layout in KEYBOARD_LAYOUTS else "automatic"
+    except OSError:
+        return "automatic"
+
+def save_keyboard_layout(layout):
+    if not isinstance(layout, str) or layout not in KEYBOARD_LAYOUTS:
+        raise ValueError("Invalid keyboard layout.")
+    path = keyboard_layout_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as handle:
+            temporary = Path(handle.name)
+            handle.write(layout + "\n")
+            handle.flush()
+            fsync(handle.fileno())
+        temporary.chmod(0o644)
+        temporary.replace(path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
