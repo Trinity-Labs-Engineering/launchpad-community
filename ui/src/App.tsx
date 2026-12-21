@@ -16,6 +16,7 @@ import {
   Archive,
   ArrowRight,
   ArrowUp,
+  Check,
   ChevronLeft,
   ChevronRight,
   Cpu,
@@ -1999,7 +2000,18 @@ function BufferProgressDialog({ frames }: { frames: 32 | 64 }) {
   </UpdateDialog>;
 }
 
+const namOptions = [['legacy', 'Legacy', 2], ['single', 'Single', 3], ['lite', 'Lite', 4]] as const;
+
+const systemSections = [
+  { id: 'audio', label: 'Audio', tone: 'red', Icon: AudioLines },
+  { id: 'hardware', label: 'Hardware', tone: 'green', Icon: Cpu },
+  { id: 'network', label: 'Network & SSH', tone: 'blue', Icon: Network },
+] as const;
+
 function PowerPage({
+  onCalibrationSaved,
+  osVersion,
+  buildHash,
   version,
   ipAddress,
   footswitch,
@@ -2010,6 +2022,9 @@ function PowerPage({
   onReflashFirmware,
 }: {
   version?: string;
+  onCalibrationSaved: () => void;
+  osVersion?: string | null;
+  buildHash?: string | null;
   ipAddress?: string;
   footswitch?: FootswitchStatus | null;
   firmwareAvailable: boolean;
@@ -2028,7 +2043,14 @@ function PowerPage({
   const [sshChangingPassword, setSshChangingPassword] = useState(false);
   const [sshError, setSshError] = useState('');
   const sshDialog = useRef<HTMLFormElement>(null);
-  const networkTile = useRef<HTMLElement>(null);
+  const [showHash, setShowHash] = useState(false);
+  const [section, setSection] = useState<typeof systemSections[number] | null>(null);
+  const settingsDialog = useRef<HTMLElement>(null);
+  const sectionTrigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (section) settingsDialog.current?.focus();
+    else sectionTrigger.current?.focus();
+  }, [section]);
   const sshTrigger = useRef<HTMLElement | null>(null);
   const [audioBuffer, setAudioBufferStatus] = useState<AudioBufferStatus | null>(null);
   const [namMode, setSelectedNamMode] = useState<NamMode | null>(null);
@@ -2083,7 +2105,7 @@ function PowerPage({
     setSshSetup(false); setSshPassword(''); setSshConfirm(''); setShowSshPassword(false); setSshError('');
     requestAnimationFrame(() => {
       if (sshTrigger.current?.isConnected && !sshTrigger.current.matches(':disabled')) sshTrigger.current.focus();
-      else networkTile.current?.focus();
+      else settingsDialog.current?.focus();
     });
   };
   useEffect(() => { if (sshSetup) sshDialog.current?.focus(); }, [sshSetup]);
@@ -2122,111 +2144,150 @@ function PowerPage({
     finally { setSshBusy(false); }
   };
   const [calibrating, setCalibrating] = useState(false);
-  const [calibrationSaved, setCalibrationSaved] = useState(false);
   const firmwareActive = Boolean(footswitch?.enabled && footswitch.listenerActive && !footswitch.suspended);
+  const cpuReading = <span className={temperature === null ? '' : temperature >= 70 ? 'temperature-reading--hot' : temperature >= 60 ? 'temperature-reading--warm' : 'temperature-reading--cool'}>{temperature === null ? (temperatureUnavailable ? 'Unavailable' : 'Loading…') : `${temperature.toFixed(1)}°C`}</span>;
+  const modeLabel = namOptions.find(([mode]) => mode === namMode)?.[1];
+  const frames = audioBuffer?.activeFrames ?? audioBuffer?.selectedFrames;
   const primaryIpAddress = ipAddress?.trim().split(/\s+/)[0];
 
   if (calibrating) return <LedCalibrationPage onClose={saved => {
     setCalibrating(false);
-    setCalibrationSaved(saved);
+    if (saved) onCalibrationSaved();
   }} />;
 
   return (
     <main className="page page--power">
-      <div className="system-content" data-footswitch-scroll="true" inert={sshSetup || bufferTarget !== null}>
+      <div className="system-content" data-footswitch-scroll="true" inert={section !== null}>
         <div className="system-panel">
-          <div className="system-summary system-column">
-            <div className="slide-heading">
-              <span className="icon-badge slide-brand-badge" aria-hidden="true">L</span>
-              <div className="tile-copy">
-                <h2>Launchpad</h2>
-                <span className="slide-version-pill">Version {version || 'unknown'}</span>
-              </div>
+          <div className="system-summary slide-heading">
+            <span className="icon-badge slide-brand-badge" aria-hidden="true">A</span>
+            <div className="tile-copy">
+              <h2>Artemis-OS</h2>
+              <button type="button" className="slide-version-pill system-version" disabled={!buildHash}
+                aria-pressed={showHash} aria-description="Toggle Build Hash" onClick={() => setShowHash(value => !value)}>
+                {showHash && buildHash ? buildHash : <>Version {osVersion || 'unknown'}</>}
+              </button>
             </div>
-            {calibrationSaved ? <p role="status">LED calibration saved as the system default.</p> : null}
-            <section className="system-tile system-tile--audio" data-tone="red" aria-labelledby="system-audio-title">
-              <header className="system-tile-header">
-                <h2 id="system-audio-title" className="system-tile-heading">
-                  <span className="category-choice-icon"><AudioLines aria-hidden="true" /></span>Audio
-                </h2>
-                <span id="jack-buffer-label">JACK Buffer Size</span>
-              </header>
-              <div className="system-controls audio-buffer-options" role="group" aria-labelledby="jack-buffer-label" aria-description="Changes apply immediately.">
-                {([32, 64] as const).map(frames => <LibraryAction key={frames}
-                  className={audioBuffer?.activeFrames === frames ? 'secondary-nav-button--active' : undefined}
-                  aria-pressed={audioBuffer?.activeFrames === frames}
-                  disabled={busy || bufferTarget !== null || !audioBuffer?.available}
-                  onClick={() => void changeAudioBuffer(frames)}>{frames} Frames{frames === 32 ? ' (Default)' : ''}</LibraryAction>)}
-              </div>
-              {bufferError ? <p role="alert">{bufferError}</p> : audioBuffer && !audioBuffer.available ? <p role="status">The managed JACK server is unavailable.</p> : null}
-              <h2 id="system-nam-label" className="system-tile-heading system-nam-heading">
-                <span className="category-choice-icon"><NamIcon /></span>Houston NAM Mode
-              </h2>
-              {modeError && <p role="alert">{modeError}</p>}
-              <div className="system-controls" role="group" aria-labelledby="system-nam-label">
-                {([['legacy', 'Legacy', 2], ['single', 'Single', 3], ['lite', 'Lite', 4]] as const).map(([mode, label, count]) =>
-                  <LibraryAction key={mode} aria-pressed={namMode === mode}
-                    aria-description={`${count} captures per loop${mode === 'legacy' ? ' (default)' : ''}`}
-                    className={namMode === mode ? 'secondary-nav-button--active' : undefined}
-                    disabled={busy || modeSaving || (namMode === null && !modeError)} onClick={() => void changeNamMode(mode)}>{label}</LibraryAction>)}
-              </div>
-            </section>
           </div>
-          <div className="system-column system-settings">
-            <section className="system-tile system-tile--hardware" data-tone="green" aria-labelledby="system-hardware-title">
-              <header className="system-tile-header">
-                <h2 id="system-hardware-title" className="system-tile-heading">
-                  <span className="category-choice-icon"><Cpu aria-hidden="true" /></span>Hardware
-                </h2>
-                <dl className="system-readings">
-                  <div><dt>Firmware</dt><dd data-active={firmwareActive}>{firmwareActive ? 'Active' : 'Inactive'}</dd></div>
-                  <div><dt>CPU Temp</dt><dd className={temperature === null ? '' : temperature >= 70 ? 'temperature-reading--hot' : temperature >= 60 ? 'temperature-reading--warm' : 'temperature-reading--cool'}>{temperature === null ? (temperatureUnavailable ? 'Unavailable' : 'Loading…') : `${temperature.toFixed(1)}°C`}</dd></div>
-                </dl>
-              </header>
-              <div className="system-controls">
-                <LibraryAction icon={<Power aria-hidden="true" />} className={footswitch?.enabled ? 'library-action--danger' : 'secondary-nav-button--primary'} onClick={onToggleFootswitch} disabled={busy || !footswitch}>
-                  {footswitch?.enabled ? 'Disable UART' : 'Enable UART'}
-                </LibraryAction>
-                <LibraryAction icon={<Cpu aria-hidden="true" />} onClick={onReflashFirmware} disabled={busy || !firmwareAvailable}>
-                  Reflash Firmware
-                </LibraryAction>
-              </div>
-            </section>
-            <section ref={networkTile} tabIndex={-1} className="system-tile system-tile--network" data-tone="blue" aria-labelledby="system-network-title">
-              <header className="system-tile-header">
-                <h2 id="system-network-title" className="system-tile-heading">
-                  <span className="category-choice-icon"><Network aria-hidden="true" /></span>Network &amp; SSH
-                </h2>
-                <dl className="system-readings">
-                  <div>
-                    <dt>SSH Access</dt>
-                    <dd data-active={!sshBusy && ssh?.available ? ssh.enabled : undefined}>
-                      {sshBusy ? 'Updating…' : !ssh ? 'Unknown' : !ssh.available ? 'Unavailable' : ssh.enabled ? 'Enabled' : 'Disabled'}
-                    </dd>
-                  </div>
-                </dl>
-              </header>
-              <div className="system-controls">
-                <LibraryAction icon={<Power aria-hidden="true" />} className={ssh?.enabled ? 'library-action--danger' : 'secondary-nav-button--primary'} disabled={busy || sshBusy || !ssh?.available} onClick={() => { if (ssh?.enabled) void changeSsh('disable'); else openSshSetup(false); }}>
-                  {ssh?.enabled ? 'Disable SSH' : 'Enable SSH'}
-                </LibraryAction>
-                <LibraryAction icon={<RefreshCw aria-hidden="true" />} onClick={onRefreshIp} disabled={busy}>Refresh IP</LibraryAction>
-              </div>
-              <div className="system-network-details">
-                {primaryIpAddress ? <div className="system-addresses">{primaryIpAddress}</div> : null}
-                <div className="system-network-notes">
-                  {ssh?.enabled && ssh.disabledOnBoot ? <p>SSH turns off after restart.</p> : null}
-                  {ssh?.enabled && ssh.mode === 'development' ? <p>Set your own SSH password.</p> : null}
-                  {sshError && !sshSetup ? <p role="alert">{sshError}</p> : null}
-                </div>
-              </div>
-              {ssh?.enabled && <div className="system-controls system-password-controls">
-                <LibraryAction icon={<KeyRound aria-hidden="true" />} disabled={busy || sshBusy} onClick={() => openSshSetup(true)}>Change SSH Password</LibraryAction>
+          <div className="system-summary slide-heading">
+            <span className="icon-badge slide-brand-badge" aria-hidden="true">L</span>
+            <div className="tile-copy">
+              <h2>Launchpad</h2>
+              <span className="slide-version-pill">Version {version || 'unknown'}</span>
+            </div>
+          </div>
+          <div className="category-choices system-choices">
+            {systemSections.map(item => <div key={item.id} className="system-choice">
+              <button type="button" className="category-choice" data-tone={item.tone} aria-haspopup="dialog"
+                aria-describedby={`system-${item.id}-summary`}
+                onClick={event => { sectionTrigger.current = event.currentTarget; setSection(item); }}>
+                <span className="category-choice-icon"><item.Icon aria-hidden="true" /></span>
+                <span className="category-choice-label">{item.label}</span>
+              </button>
+              {item.id === 'audio' && <div id="system-audio-summary" className="system-choice-summary">
+                {frames ? `${frames} Frames` : bufferError ? 'Unavailable' : 'Loading…'}, {modeLabel ?? (modeError ? 'Unavailable' : 'Loading…')}
               </div>}
-            </section>
+              {item.id === 'hardware' && <div id="system-hardware-summary" className="system-choice-summary system-readings">
+                Firmware {firmwareActive
+                  ? <Check data-active="true" role="img" aria-label="Active" size={32} strokeWidth={4} />
+                  : <span data-active="false">Inactive</span>}
+                <span>CPU {cpuReading}</span>
+              </div>}
+              {item.id === 'network' && <button type="button" className="system-choice-summary system-refresh"
+                aria-label="Refresh IP" disabled={busy} onClick={onRefreshIp}>
+                <span id="system-network-summary">{primaryIpAddress || 'Refresh IP'}</span>
+                <RefreshCw size={28} aria-hidden="true" />
+              </button>}
+            </div>)}
           </div>
         </div>
       </div>
+      {section && <div className="file-dialog-backdrop" inert={sshSetup || bufferTarget !== null}>
+        <section ref={settingsDialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="system-section-title"
+          className={`file-dialog system-tile system-tile--${section.id}`} data-tone={section.tone}
+          onKeyDown={event => {
+            if (event.key === 'Escape') setSection(null);
+            if (event.key !== 'Tab') return;
+            const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button:enabled')];
+            const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+            if (index < 0 || (event.shiftKey ? index === 0 : index === buttons.length - 1)) {
+              event.preventDefault();
+              buttons[event.shiftKey ? buttons.length - 1 : 0]?.focus();
+            }
+          }}>
+          <header className="system-tile-header">
+            <h2 id="system-section-title" className="system-tile-heading">
+              <span className="category-choice-icon"><section.Icon aria-hidden="true" /></span>{section.label}
+            </h2>
+            {section.id === 'audio' && <span id="jack-buffer-label">JACK Buffer Size</span>}
+            {section.id === 'hardware' && <dl className="system-readings">
+              <div><dt>Firmware</dt><dd data-active={firmwareActive}>{firmwareActive ? 'Active' : 'Inactive'}</dd></div>
+              <div><dt>CPU Temp</dt><dd>{cpuReading}</dd></div>
+            </dl>}
+            {section.id === 'network' && <dl className="system-readings">
+              <div>
+                <dt>SSH Access</dt>
+                <dd data-active={!sshBusy && ssh?.available ? ssh.enabled : undefined}>
+                  {sshBusy ? 'Updating…' : !ssh ? 'Unknown' : !ssh.available ? 'Unavailable' : ssh.enabled ? 'Enabled' : 'Disabled'}
+                </dd>
+              </div>
+            </dl>}
+          </header>
+          {section.id === 'audio' && <>
+            <div className="system-controls audio-buffer-options" role="group" aria-labelledby="jack-buffer-label" aria-description="Changes apply immediately.">
+              {([32, 64] as const).map(frames => <LibraryAction key={frames}
+                className={audioBuffer?.activeFrames === frames ? 'secondary-nav-button--active' : undefined}
+                aria-pressed={audioBuffer?.activeFrames === frames}
+                disabled={busy || bufferTarget !== null || !audioBuffer?.available}
+                onClick={() => void changeAudioBuffer(frames)}>{frames} Frames{frames === 32 ? ' (Default)' : ''}</LibraryAction>)}
+            </div>
+            {bufferError ? <p role="alert">{bufferError}</p> : audioBuffer && !audioBuffer.available ? <p role="status">The managed JACK server is unavailable.</p> : null}
+            <h2 id="system-nam-label" className="system-tile-heading system-nam-heading">
+              <span className="category-choice-icon"><NamIcon /></span>Houston NAM Mode
+            </h2>
+            {modeError && <p role="alert">{modeError}</p>}
+            <div className="system-controls" role="group" aria-labelledby="system-nam-label">
+              {namOptions.map(([mode, label, count]) =>
+                <LibraryAction key={mode} aria-pressed={namMode === mode}
+                  aria-description={`${count} captures per loop${mode === 'legacy' ? ' (default)' : ''}`}
+                  className={namMode === mode ? 'secondary-nav-button--active' : undefined}
+                  disabled={busy || modeSaving || (namMode === null && !modeError)} onClick={() => void changeNamMode(mode)}>{label}</LibraryAction>)}
+            </div>
+          </>}
+          {section.id === 'hardware' && <>
+            <div className="system-controls">
+              <LibraryAction icon={<Power aria-hidden="true" />} className={footswitch?.enabled ? 'library-action--danger' : 'secondary-nav-button--primary'} onClick={onToggleFootswitch} disabled={busy || !footswitch}>
+                {footswitch?.enabled ? 'Disable UART' : 'Enable UART'}
+              </LibraryAction>
+              <LibraryAction icon={<Cpu aria-hidden="true" />} onClick={onReflashFirmware} disabled={busy || !firmwareAvailable}>
+                Reflash Firmware
+              </LibraryAction>
+            </div>
+          </>}
+          {section.id === 'network' && <>
+            <div className="system-controls">
+              <LibraryAction icon={<Power aria-hidden="true" />} className={ssh?.enabled ? 'library-action--danger' : 'secondary-nav-button--primary'} disabled={busy || sshBusy || !ssh?.available} onClick={() => { if (ssh?.enabled) void changeSsh('disable'); else openSshSetup(false); }}>
+                {ssh?.enabled ? 'Disable SSH' : 'Enable SSH'}
+              </LibraryAction>
+              <LibraryAction icon={<RefreshCw aria-hidden="true" />} onClick={onRefreshIp} disabled={busy}>Refresh IP</LibraryAction>
+            </div>
+            <div className="system-network-details">
+              {primaryIpAddress ? <div className="system-addresses">{primaryIpAddress}</div> : null}
+              <div className="system-network-notes">
+                {ssh?.enabled && ssh.disabledOnBoot ? <p>SSH turns off after restart.</p> : null}
+                {ssh?.enabled && ssh.mode === 'development' ? <p>Set your own SSH password.</p> : null}
+                {sshError && !sshSetup ? <p role="alert">{sshError}</p> : null}
+              </div>
+            </div>
+            {ssh?.enabled && <div className="system-controls system-password-controls">
+              <LibraryAction icon={<KeyRound aria-hidden="true" />} disabled={busy || sshBusy} onClick={() => openSshSetup(true)}>Change SSH Password</LibraryAction>
+            </div>}
+          </>}
+          <div className="system-controls">
+            <LibraryAction onClick={() => setSection(null)}>Close</LibraryAction>
+          </div>
+        </section>
+      </div>}
       {bufferTarget !== null && <BufferProgressDialog frames={bufferTarget} />}
       {sshSetup ? <div className="file-dialog-backdrop ssh-dialog-backdrop">
         <form ref={sshDialog} tabIndex={-1} className="file-dialog ssh-dialog" role="dialog" aria-modal="true" aria-labelledby="ssh-setup-title"
@@ -2259,8 +2320,8 @@ function PowerPage({
         </form>
       </div> : null}
       {languagesOpen && <LanguageDialog onClose={() => setLanguagesOpen(false)} />}
-      <nav className="secondary-nav library-actions" aria-label="System actions" inert={sshSetup}>
-        <LibraryAction icon={<SlidersHorizontal aria-hidden="true" />} disabled={busy} onClick={() => { setCalibrationSaved(false); setCalibrating(true); }}>
+      <nav className="secondary-nav library-actions" aria-label="System actions" inert={section !== null}>
+        <LibraryAction icon={<SlidersHorizontal aria-hidden="true" />} disabled={busy} onClick={() => setCalibrating(true)}>
           Calibrate LEDs
         </LibraryAction>
         <LibraryAction icon={<Languages aria-hidden="true" />} onClick={() => setLanguagesOpen(true)} disabled={busy}>
@@ -3665,7 +3726,10 @@ function Launchpad() {
 
     return (
       <PowerPage
+        onCalibrationSaved={() => setStatus("LED calibration saved as the system default.", "ok")}
         version={catalog.version}
+        osVersion={catalog.osVersion}
+        buildHash={catalog.buildHash}
         ipAddress={catalog.ipAddress}
         footswitch={footswitchStatus ?? catalog.footswitch ?? null}
         firmwareAvailable={Boolean(updateStatus?.firmware?.available)}

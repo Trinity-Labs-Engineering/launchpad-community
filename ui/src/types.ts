@@ -28,6 +28,7 @@ export interface CatalogPayload {
   version: string;
   instanceId: string;
   ipAddress?: string;
+  osVersion?: string | null;
   buildHash?: string | null;
   footswitch?: FootswitchStatus | null;
   apps: AppSpec[];

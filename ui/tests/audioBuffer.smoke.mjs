@@ -25,7 +25,7 @@ try {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, reducedMotion: 'reduce' });
   const page = await context.newPage();
   let selectedFrames = 32;
-  let namMode = 'legacy';
+  let namMode = 'lite';
   let rejectSave = false;
   let uartEnabled = true;
   let language = 'en';
@@ -41,7 +41,7 @@ try {
     let result = { ok: true };
     let status = 200;
     if (pathname === '/api/catalog') result = {
-      version: '1.0', ipAddress: '192.168.1.42', buildHash: 'dc60-7022-74db-0b71', instanceId: 'test', apps: [], installerApps: [], websites: []
+      version: '1.0', osVersion: '1.1.3', ipAddress: '192.168.1.42', buildHash: 'dc60-7022-74db-0b71', instanceId: 'test', apps: [], installerApps: [], websites: []
     };
     if (pathname === '/api/wifi/ip') result = { ok: true, ipAddress: '192.168.1.105' };
     if (pathname === '/api/system/ssh') result = { ok: true, ssh: {
@@ -97,11 +97,24 @@ try {
   await page.getByRole('navigation', { name: 'System pages' }).getByRole('button', { name: 'System', exact: true }).tap();
   await page.getByRole('heading', { name: 'Launchpad', exact: true }).waitFor();
   await page.getByText('Version 1.0', { exact: true }).waitFor();
-  assert.equal(await page.getByText('dc60-7022-74db-0b71', { exact: true }).count(), 0);
+  await page.getByText('Version 1.1.3', { exact: true }).waitFor();
+  const hash = page.getByText('dc60-7022-74db-0b71', { exact: true });
+  assert.equal(await hash.count(), 0);
+  const version = page.getByRole('button', { name: 'Version 1.1.3' });
+  await version.tap();
+  await hash.tap();
+  await version.waitFor();
   const system = page.locator('.system-content');
-  const audio = system.getByRole('region', { name: 'Audio' });
+  const audio = page.getByRole('dialog', { name: 'Audio' });
   const options = audio.getByRole('group', { name: 'JACK Buffer Size' });
-  const hardware = system.getByRole('region', { name: 'Hardware' });
+  const hardware = page.getByRole('dialog', { name: 'Hardware' });
+  const openSection = name => system.getByRole('button', { name, exact: true }).tap();
+  const closeSection = dialog => dialog.getByRole('button', { name: 'Close', exact: true }).tap();
+  await system.getByText('32 Frames, Lite', { exact: true }).waitFor();
+  await system.getByText('55.5°C').waitFor();
+  await system.getByRole('img', { name: 'Active' }).waitFor();
+  if (process.env.AUDIO_BUFFER_SCREENSHOT_DIR) await page.screenshot({ path: path.join(process.env.AUDIO_BUFFER_SCREENSHOT_DIR, 'system.png') });
+  await openSection('Hardware');
   await hardware.getByText('55.5°C').waitFor();
   const disableUart = hardware.getByRole('button', { name: 'Disable UART' });
   const reflashButton = hardware.getByRole('button', { name: 'Reflash Firmware' });
@@ -127,7 +140,9 @@ try {
   await hardware.getByText('Firmware', { exact: true }).waitFor();
   const active = hardware.getByText('Active', { exact: true });
   assert.equal(await active.evaluate(element => getComputedStyle(element).color), 'rgb(134, 239, 172)');
-  const network = system.getByRole('region', { name: 'Network & SSH' });
+  await closeSection(hardware);
+  await openSection('Network & SSH');
+  const network = page.getByRole('dialog', { name: 'Network & SSH' });
   await network.getByRole('button', { name: 'Change SSH Password' }).waitFor();
   assert.ok(await network.evaluate(element => {
     const [toggle, refresh, password] = [...element.querySelectorAll('.system-controls button')].map(button => button.getBoundingClientRect());
@@ -140,21 +155,26 @@ try {
   const address = network.getByText('192.168.1.105', { exact: true });
   await address.waitFor();
   await page.locator('.status-bar').waitFor();
-  assert.ok(await system.evaluate(panel => {
+  assert.ok(await network.evaluate(panel => {
     const address = panel.querySelector('.system-addresses');
     const style = getComputedStyle(address);
     const bounds = address.getBoundingClientRect();
-    const [refresh, password] = [...panel.querySelectorAll('.system-tile--network button')].slice(1)
+    const [refresh, password] = [...panel.querySelectorAll('.system-controls button')].slice(1)
       .map(button => button.getBoundingClientRect());
     return style.textAlign === 'center' && style.fontFamily === getComputedStyle(panel).fontFamily &&
       parseFloat(style.fontSize) > parseFloat(getComputedStyle(panel).fontSize) &&
-      refresh.bottom <= bounds.top && bounds.bottom <= password.top &&
-      bounds.bottom <= document.querySelector('.status-bar').getBoundingClientRect().top &&
-      [...panel.querySelectorAll('[aria-labelledby="system-nam-label"] button')]
-        .every(button => button.getBoundingClientRect().bottom === password.bottom);
-  }), 'The refreshed IP must stay visible between the button rows, with the password and NAM buttons aligned');
-  await page.locator('.status-bar button').tap();
+      refresh.bottom <= bounds.top && bounds.bottom <= password.top;
+  }), 'The refreshed IP must stay visible between the button rows');
   assert.equal(await network.getByText('SSH turns off after restart.').count(), 1);
+  await closeSection(network);
+  await page.locator('.status-bar button').tap();
+  const quickRefresh = system.getByRole('button', { name: 'Refresh IP' });
+  await quickRefresh.getByText('192.168.1.105').waitFor();
+  await page.route('**/api/wifi/ip', route => route.fulfill({ json: { ok: true, ipAddress: '192.168.1.106' } }));
+  await quickRefresh.tap();
+  await quickRefresh.getByText('192.168.1.106').waitFor();
+  assert.equal(await network.count(), 0);
+  await page.locator('.status-bar button').tap();
   const footer = page.getByRole('navigation', { name: 'System actions' });
   assert.deepEqual(await footer.getByRole('button').allTextContents(), ['Calibrate LEDs', 'Languages']);
   await footer.evaluate(element => Promise.all(element.getAnimations({ subtree: true }).map(animation => animation.finished)));
@@ -162,24 +182,14 @@ try {
     const box = element.getBoundingClientRect();
     return box.bottom === innerHeight && [...element.querySelectorAll('button')].every(button => getComputedStyle(button).flexDirection === 'row');
   }));
-  assert.ok(await page.locator('.page--power').evaluate(element =>
-    [...element.querySelectorAll('button')].every(button => {
-      const style = getComputedStyle(button);
-      return button.classList.contains('secondary-nav-button') && style.borderRadius === '0px' &&
-        style.boxShadow === 'none' && style.backgroundImage === 'none';
-    })
-  ), 'System buttons must use the flat Launchpad style');
   assert.ok(await system.evaluate(element => {
-    const version = element.querySelector('.slide-version-pill').getBoundingClientRect();
-    const audio = element.querySelector('#system-audio-title').closest('section').getBoundingClientRect();
-    const hardware = element.querySelector('#system-hardware-title').closest('section').getBoundingClientRect();
-    const network = element.querySelector('#system-network-title').closest('section').getBoundingClientRect();
-    const panel = element.querySelector('.system-panel');
-    const bottomPadding = parseFloat(getComputedStyle(panel).paddingBottom);
-    return audio.top > version.bottom && hardware.left >= audio.right && network.top > hardware.bottom &&
-      Math.abs(audio.bottom - network.bottom) <= 1 &&
-      Math.abs(element.getBoundingClientRect().bottom - network.bottom - bottomPadding - 1) <= 1;
-  }), 'System tiles must fill the available space at the device resolution');
+    const [os, launchpad] = [...element.querySelectorAll('.slide-heading')].map(node => node.getBoundingClientRect());
+    const [audio, hardware, network] = [...element.querySelectorAll('.category-choice')].map(node => node.getBoundingClientRect());
+    return os.top === launchpad.top && os.right <= launchpad.left &&
+      audio.top > os.bottom && audio.top === hardware.top && hardware.top === network.top &&
+      hardware.left >= audio.right && network.left >= hardware.right && element.scrollHeight <= element.clientHeight;
+  }), 'Versions and settings must fit in two rows');
+  await openSection('Audio');
   const low = options.getByRole('button', { name: '32 Frames (Default)', exact: true });
   const high = options.getByRole('button', { name: '64 Frames', exact: true });
   await page.waitForFunction(() => document.querySelector('.audio-buffer-options button')?.getAttribute('aria-pressed') === 'true');
@@ -197,7 +207,7 @@ try {
   }), 'JACK buffer size must share the Audio heading row');
   const modes = audio.getByRole('group', { name: 'NAM mode' });
   assert.equal(await modes.getByRole('button').count(), 3);
-  await modes.getByRole('button', { name: 'Legacy', pressed: true }).waitFor();
+  await modes.getByRole('button', { name: 'Lite', pressed: true }).waitFor();
   await modes.getByRole('button', { name: 'Single' }).tap();
   await modes.getByRole('button', { name: 'Single', pressed: true }).waitFor();
   assert.equal(namMode, 'single');
@@ -210,7 +220,7 @@ try {
   await low.tap();
   await audio.getByRole('alert').filter({ hasText: 'Unable to save JACK buffer size.' }).waitFor();
   assert.equal(await high.getAttribute('aria-pressed'), 'true');
-  assert.ok(await system.evaluate(element => {
+  assert.ok(await audio.evaluate(element => {
     const pane = element.getBoundingClientRect();
     return element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight &&
       [...element.querySelectorAll('button')].every(button => {
@@ -225,9 +235,14 @@ try {
   await low.tap();
   await options.getByRole('button', { name: '32 Frames (Default)', pressed: true }).waitFor();
   assert.deepEqual(writes, [64, 32, 32]);
+  await closeSection(audio);
+  await system.getByText('32 Frames, Single', { exact: true }).waitFor();
+  await openSection('Hardware');
   await disableUart.tap();
   const inactive = hardware.getByText('Inactive', { exact: true });
   assert.equal(await inactive.evaluate(element => getComputedStyle(element).color), 'rgb(255, 127, 127)');
+  await closeSection(hardware);
+  await system.getByText('Inactive').waitFor();
   await footer.getByRole('button', { name: 'Languages' }).tap();
   const dialog = page.getByRole('dialog');
   const choices = dialog.locator('.language-choice');

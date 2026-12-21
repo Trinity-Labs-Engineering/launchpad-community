@@ -49,7 +49,7 @@ from webkiosk.audio_bringup import (
     set_master_volume,
     set_webkiosk_audio_mode,
 )
-from webkiosk.app_catalog import APP_BY_ID, HOUSTON_VERSION, ROOT_DIR, VERSION, ApplicationSpec, installed_app_specs, resolve_first_available_command, visible_app_catalog
+from webkiosk.app_catalog import APP_BY_ID, HOUSTON_VERSION, OS_VERSION, ROOT_DIR, VERSION, ApplicationSpec, installed_app_specs, resolve_first_available_command, visible_app_catalog
 from webkiosk.audio_routing import disconnect_houston_guitarix_routes, start_browser_audio_monitor
 from webkiosk.build_hash import build_hash
 from webkiosk.data_paths import chromium_profile_dir, ensure_houston_user_dirs, houston_data_dir, houston_root, launchpad_log_dir, pending_crash_report_file, user_files_root
@@ -1126,6 +1126,7 @@ def catalog_payload(server: LaunchpadServer | None = None) -> dict[str, Any]:
         "version": VERSION,
         "instanceId": server.instance_id if server is not None else None,
         "ipAddress": launchpad_ip_address(),
+        "osVersion": OS_VERSION,
         "buildHash": server.build_hash if server is not None else build_hash(),
         "footswitch": server.footswitch_status_payload() if server is not None else None,
         "houstonLaunchAtBoot": load_houston_launch_at_boot(),

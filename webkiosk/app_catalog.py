@@ -25,6 +25,7 @@ def _catalog_release() -> dict:
 IMAGE_RELEASE = _catalog_release()
 VERSION = IMAGE_RELEASE.get("launchpadVersion", "unknown")
 HOUSTON_VERSION = IMAGE_RELEASE.get("houstonVersion")
+OS_VERSION = IMAGE_RELEASE.get("osVersion") or IMAGE_RELEASE.get("version")
 
 
 def _default_artemis_home() -> Path:

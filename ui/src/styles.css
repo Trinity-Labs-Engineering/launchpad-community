@@ -1519,7 +1519,9 @@ h1 {
 .system-panel {
   --system-gap: clamp(8px, 1.8dvh, 16px);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto;
+  grid-auto-rows: minmax(min-content, 1fr);
   gap: var(--system-gap);
   min-height: 100%;
   padding-bottom: 16px;
@@ -1528,15 +1530,73 @@ h1 {
   font-size: clamp(16px, 3.2dvh, 24px);
 }
 
-.system-column {
-  display: flex;
-  flex-direction: column;
-  gap: var(--system-gap);
-  min-width: 0;
+.system-panel .system-summary {
+  grid-area: auto;
+  justify-content: center;
 }
 
-.system-settings {
-  row-gap: clamp(6px, 1.25dvh, 12px);
+.system-panel .system-summary h2 {
+  font-size: 4.55rem;
+}
+
+.system-version {
+  min-height: 48px;
+  cursor: pointer;
+}
+
+.system-version:focus-visible,
+.system-refresh:focus-visible {
+  outline: 3px solid var(--app-text-primary);
+  outline-offset: 2px;
+}
+
+.system-choices {
+  --category-choice-scale: 1.15;
+  --category-square-size: 12dvh;
+  grid-column: 1 / -1;
+  gap: var(--system-gap);
+}
+
+.system-choice {
+  position: relative;
+  display: grid;
+}
+
+.system-choice .category-choice {
+  padding: 0.75rem;
+}
+
+.system-choice .system-choice-summary {
+  position: absolute;
+  inset: auto 0 0.6rem;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  min-height: 56px;
+  color: var(--app-text-secondary);
+  font-size: 1.4rem;
+  pointer-events: none;
+}
+
+.system-choice .system-refresh {
+  width: fit-content;
+  max-width: 95%;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 0.65rem;
+  background: var(--launchpad-frame-border);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.system-refresh svg {
+  color: var(--launchpad-blue);
+}
+
+.system-refresh:disabled {
+  opacity: 0.5;
 }
 
 .system-summary .slide-brand-badge {
@@ -3309,6 +3369,9 @@ html:has(.osk-root--visible) .ssh-dialog {
 }
 
 .system-tile {
+  --system-gap: 1rem;
+  width: min(100%, 60rem);
+  font-size: clamp(16px, 3.2dvh, 24px);
   --category-square-size: clamp(26px, 6dvh, 48px);
   --system-tile-padding: clamp(9px, 2.1dvh, 18px);
   display: flex;
@@ -3320,25 +3383,6 @@ html:has(.osk-root--visible) .ssh-dialog {
   border-radius: 1rem;
   background: var(--app-surface);
   line-height: 1.2;
-}
-
-.system-tile--audio,
-.system-tile--network {
-  flex: 1;
-}
-
-.system-settings > .system-tile {
-  gap: clamp(6px, 1.05dvh, 10px);
-  padding-block: clamp(8px, 1.8dvh, 18px);
-}
-
-.system-settings > .system-tile--network {
-  gap: 4px;
-  padding-block: 6px var(--system-tile-padding);
-}
-
-.system-tile--hardware > .system-controls {
-  margin-top: auto;
 }
 
 .system-network-notes {
@@ -3419,15 +3463,6 @@ html:has(.osk-root--visible) .ssh-dialog {
 
 .audio-buffer-options {
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-}
-
-.system-tile--audio {
-  gap: clamp(4px, 0.8dvh, 8px);
-}
-
-/* Make room for an inline status while keeping both bottom action rows aligned. */
-.system-tile--audio:has(> p) {
-  gap: 2px;
 }
 
 .system-nam-heading {

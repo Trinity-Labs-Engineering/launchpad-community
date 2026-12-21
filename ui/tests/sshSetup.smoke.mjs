@@ -49,7 +49,8 @@ try {
     await page.goto(`http://127.0.0.1:${server.address().port}`);
     await page.getByRole('navigation', { name: 'Launchpad sections' }).getByRole('button', { name: 'System', exact: true }).tap();
     await page.getByRole('navigation', { name: 'System pages' }).getByRole('button', { name: 'System', exact: true }).tap();
-    const network = page.getByRole('region', { name: 'Network & SSH' });
+    await page.getByRole('button', { name: 'Network & SSH' }).tap();
+    const network = page.getByRole('dialog', { name: 'Network & SSH' });
     const refreshIp = network.getByRole('button', { name: 'Refresh IP' });
     const open = network.getByRole('button', { name: 'Enable SSH', exact: true });
     assert.equal(await refreshIp.count(), 1);
@@ -146,7 +147,7 @@ try {
     await page.getByRole('button', { name: 'Disable SSH', exact: true }).tap();
     await page.getByRole('button', { name: 'Enable SSH', exact: true }).waitFor();
     await context.close();
-    console.log(`PASS: ${width}x${height}, inline SSH controls, keyboard, validation, retry, and SSH setup`);
+    console.log(`PASS: ${width}x${height}, Network & SSH dialog, keyboard, validation, retry, and SSH setup`);
   }
 } finally {
   await browser?.close();
