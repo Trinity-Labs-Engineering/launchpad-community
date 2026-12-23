@@ -59,15 +59,16 @@ try {
     const layout = await create.evaluate(dialog => {
       const bounds = dialog.getBoundingClientRect();
       const field = dialog.querySelector('input').getBoundingClientRect();
+      const keyboardTop = document.querySelector('.osk-root--visible').getBoundingClientRect().top;
       const reservedHeight = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--osk-safe-area'));
       return {
         scrollHeight: dialog.scrollHeight, clientHeight: dialog.clientHeight,
-        top: bounds.top, bottom: bounds.bottom, reservedHeight,
+        top: bounds.top, bottom: bounds.bottom, keyboardTop, reservedHeight,
         fieldWidth: field.width, dialogWidth: dialog.clientWidth,
         fieldRadius: getComputedStyle(dialog.querySelector('input')).borderRadius,
       };
     });
-    assert.ok(layout.scrollHeight === layout.clientHeight && layout.top >= 0 && layout.reservedHeight === 0
+    assert.ok(layout.scrollHeight === layout.clientHeight && layout.top >= 0 && layout.bottom <= layout.keyboardTop && layout.reservedHeight === 0
       && Math.abs(layout.fieldWidth - layout.dialogWidth) < 1 && layout.fieldRadius === '0px',
     `${width}x${height}: create dialog or name field clipped with keyboard open: ${JSON.stringify(layout)}`);
     assert.deepEqual(await create.getByRole('button').allTextContents(), ['Cancel', 'Create']);
@@ -79,7 +80,6 @@ try {
     assert.equal(createSize.height, expectedHeight);
     assert.equal(await create.locator('button svg').count(), 0);
     await name.fill('Test backup');
-    await keyboard.getByRole('button', { name: 'HIDE' }).tap();
     await create.getByRole('button', { name: 'Create', exact: true }).tap();
     await create.waitFor({ state: 'hidden' });
     await keyboard.waitFor({ state: 'hidden' });

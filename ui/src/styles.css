@@ -3975,7 +3975,12 @@ html:has(.osk-root--visible) .ssh-dialog {
 
 .file-operation-backdrop {
   --dialog-inset: clamp(6px, 2vh, 16px);
-  padding: var(--dialog-inset) var(--dialog-inset) calc(var(--dialog-inset) + var(--osk-safe-area));
+  --dialog-keyboard-height: var(--osk-safe-area);
+  padding: var(--dialog-inset) var(--dialog-inset) calc(var(--dialog-inset) + var(--dialog-keyboard-height));
+}
+
+html:has(.osk-root--visible) .file-operation-backdrop:has(.file-operation-field) {
+  --dialog-keyboard-height: var(--osk-visible-height, 0px);
 }
 
 .file-operation-dialog {
@@ -3983,7 +3988,7 @@ html:has(.osk-root--visible) .ssh-dialog {
   --dialog-row-padding: clamp(6px, 1.5vh, 12px);
   grid-template-columns: minmax(0, 1fr);
   width: min(100%, 46rem);
-  max-height: calc(100dvh - var(--osk-safe-area) - 2 * var(--dialog-inset));
+  max-height: calc(100dvh - var(--dialog-keyboard-height) - 2 * var(--dialog-inset));
   gap: 0;
   padding: 0;
   touch-action: pan-y;
