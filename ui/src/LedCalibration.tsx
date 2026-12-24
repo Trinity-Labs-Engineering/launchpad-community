@@ -68,6 +68,7 @@ export function LedCalibrationPage({ onClose }: { onClose: (saved: boolean) => v
   }, [loadAttempt]);
 
   const pattern = pane === 'balance' ? 'white' : 'palette';
+  const previewSlot = pane === 'colour' || pane === 'mix' ? slot : null;
   useEffect(() => {
     if (!draft) return;
     let active = true;
@@ -76,12 +77,18 @@ export function LedCalibrationPage({ onClose }: { onClose: (saved: boolean) => v
       void enqueue(async () => {
         if (!active || exiting.current) return;
         touched.current = true;
-        await updateLedCalibration('preview', draft, pattern);
+        const profile = previewSlot === null ? draft : {
+          ...draft,
+          paletteMode: 'direct' as const,
+          palette: draft.palette.map((color, index) => index === previewSlot
+            ? (draft.paletteMode === 'greyscale' ? '#FFFFFF' : color) : '#000000'),
+        };
+        await updateLedCalibration('preview', profile, pattern);
         if (active) { setPreview('Live preview'); setError(''); }
       }).catch(reason => { if (active) setError(String(reason)); });
     }, 120);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [draft, pattern, retry]);
+  }, [draft, pattern, previewSlot, retry]);
 
   async function finish(save: boolean) {
     if (exiting.current) return;
@@ -137,7 +144,11 @@ export function LedCalibrationPage({ onClose }: { onClose: (saved: boolean) => v
       {draft?.palette.map((color, index) => {
         const factory = saved?.defaults.palette.indexOf(color) ?? -1;
         const label = factory >= 0 ? translate(factoryNames[factory]) : color === '#FFFFFF' ? translate('White') : color;
-        return <button key={index} className="led-slot" data-osk-dismiss="true" style={{ '--slot-color': color } as CSSProperties}
+        const { red, green, blue } = rgb(color);
+        const linear = (channel: number) => channel / 255 <= 0.03928 ? channel / 255 / 12.92 : ((channel / 255 + 0.055) / 1.055) ** 2.4;
+        const luminance = 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
+        const textColor = (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) ? '#000' : '#fff';
+        return <button key={index} className="led-slot" data-osk-dismiss="true" style={{ '--slot-color': color, '--slot-text-color': textColor } as CSSProperties}
           aria-label={`LED ${index + 1}, ${label}`} aria-pressed={slot === index && (pane === 'colour' || pane === 'mix')}
           disabled={working} onClick={() => { setSlot(index); setPane('colour'); }}>
           <strong>{label}</strong><span>LED {index + 1}</span>

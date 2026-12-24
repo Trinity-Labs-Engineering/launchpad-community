@@ -266,7 +266,19 @@ try {
   const groups = page.getByRole('navigation', { name: 'Secciones de Launchpad' });
   await groups.getByRole('button', { name: 'Sistema', exact: true }).tap();
   await page.getByRole('navigation', { name: 'Páginas de Sistema' }).getByRole('button', { name: 'Sistema', exact: true }).tap();
+  const nextPreview = () => page.waitForRequest(request => request.url().includes('/api/system/led-calibration')
+    && request.method() === 'POST' && request.postDataJSON().action === 'preview');
+  let previewRequest = nextPreview();
   await page.getByRole('button', { name: 'Calibrar LED', exact: true }).tap();
+  assert.deepEqual((await previewRequest).postDataJSON().palette, [palette[0], '#000000', '#000000', '#000000', '#000000']);
+  previewRequest = nextPreview();
+  await page.locator('.led-slot').nth(3).tap();
+  assert.deepEqual((await previewRequest).postDataJSON().palette, ['#000000', '#000000', '#000000', palette[3], '#000000']);
+  const redSlider = page.locator('.led-channel[data-channel="red"] input');
+  const previousRed = await redSlider.inputValue();
+  const sliderBox = await redSlider.boundingBox();
+  await page.touchscreen.tap(sliderBox.x + sliderBox.width * 0.8, sliderBox.y + sliderBox.height / 2);
+  assert.notEqual(await redSlider.inputValue(), previousRed);
   await page.getByRole('button', { name: 'Configuraciones', exact: true }).tap();
   const stepper = page.getByRole('group', { name: 'Configuración para Cargar' });
   for (const name of ['Todo Blanco', 'Protanopia', 'Deuteranopia', 'Tritanopia', 'Escala de Grises']) {
@@ -274,6 +286,12 @@ try {
     await stepper.getByText(name, { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Cargar Colores' }).tap();
   }
+  previewRequest = nextPreview();
+  await page.locator('.led-slot').nth(4).tap();
+  const greyPreview = (await previewRequest).postDataJSON();
+  assert.equal(greyPreview.paletteMode, 'direct');
+  assert.deepEqual(greyPreview.palette, ['#000000', '#000000', '#000000', '#000000', '#FFFFFF']);
+  await page.getByRole('button', { name: 'Configuraciones', exact: true }).tap();
   const name = page.getByRole('textbox');
   await name.tap();
   const keyboard = page.locator('.osk-root--visible');

@@ -3172,8 +3172,8 @@ h1 {
   position: relative;
   min-width: 0;
   border-radius: 14px;
-  border: 2px solid color-mix(in srgb, var(--slot-color) 65%, #484848);
-  background: color-mix(in srgb, var(--slot-color) 13%, #121212);
+  border: 2px solid var(--slot-color);
+  background: var(--app-surface);
   color: white;
   font: inherit;
   text-align: left;
@@ -3198,9 +3198,8 @@ h1 {
   color: white;
 }
 .led-slot[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--slot-color) 45%, #111);
-  box-shadow: inset 5px 0 var(--slot-color);
-  border-color: var(--slot-color);
+  background: var(--slot-color);
+  color: var(--slot-text-color);
 }
 .led-editor {
   grid-area: editor;
@@ -3236,8 +3235,9 @@ h1 {
   font: inherit;
 }
 .led-channel button { min-height: clamp(46px, 7.5vh, 60px); font-size: 1.6rem; }
-.led-channel input { width: 100%; min-height: clamp(50px, 8.4vh, 66px); margin: 0; accent-color: var(--channel); }
-.led-channel input::-webkit-slider-thumb { transform: scale(1.7); }
+.led-channel input { width: 100%; min-height: clamp(50px, 8.4vh, 66px); margin: 0; accent-color: var(--channel); transform: scaleY(2); clip-path: inset(25% 0); }
+.led-channel input::-webkit-slider-thumb { transform: scale(2.55, 1.275); }
+.led-channel input:focus-visible { outline: 2px solid white; outline-offset: -16px; }
 .led-channel[data-channel="red"] { --channel: #ef676f; }
 .led-channel[data-channel="green"] { --channel: #44cc8d; }
 .led-channel[data-channel="blue"] { --channel: #48b6f1; }
