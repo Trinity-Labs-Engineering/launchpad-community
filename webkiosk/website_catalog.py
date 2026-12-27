@@ -36,7 +36,7 @@ MOBILE_USER_AGENT = (
 )
 
 CHROMIUM_CANDIDATES = ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable")
-KIOSK_DISMISS_EXTENSION_DIR = Path(__file__).resolve().parent / "dismiss_extension"
+KIOSK_DISMISS_EXTENSION_DIR = Path(os.getenv("LAUNCHPAD_EXTENSION_DIR") or Path(__file__).resolve().parent / "dismiss_extension")
 DEFAULT_LAUNCHPAD_URL = "http://127.0.0.1:8764/"
 CHROMIUM_KIOSK_FLAGS = (
     "--kiosk",

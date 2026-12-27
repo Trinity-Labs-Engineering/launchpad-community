@@ -63,3 +63,35 @@
 /* Keep the action in its existing column after removing the manual check. */
 .transfer-actions > .online-release-action { grid-column: 2; }
 .transfer-actions > button + .online-release-action { grid-column: 3; }
+
+.device-updates { height: 100%; min-height: 0; }
+.repair-actions {
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px 18px;
+  overflow-y: auto;
+}
+.repair-action {
+  border: 1px solid var(--app-border);
+  border-radius: 14px;
+  background: #242424;
+  color: var(--app-text-primary);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 16px;
+  padding: 30px;
+  text-align: left;
+  font-size: 32px;
+}
+.repair-action svg { color: #f15025; width: 44px; height: 44px; }
+.repair-action small { color: var(--app-text-secondary); font-size: 22px; line-height: 1.25; }
+.repair-dialog { margin: auto; width: min(94%, 800px); color: var(--app-text-primary); }
+.repair-dialog::backdrop { background: rgb(0 0 0 / 70%); }
+.repair-dialog p { font-size: 24px; overflow-wrap: anywhere; }
+.repair-dialog .action-button { min-height: 68px; font-size: 22px; }
+.device-updates button:focus-visible, .repair-dialog button:focus-visible { outline: 3px solid white; outline-offset: -4px; }
+.device-updates button:disabled { opacity: 0.5; }

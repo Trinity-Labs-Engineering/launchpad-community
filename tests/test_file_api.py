@@ -77,6 +77,23 @@ class FileApiTests(unittest.TestCase):
         with response:
             return response.status, json.loads(response.read().decode("utf-8"))
 
+    def test_recovery_requires_local_confirmation_and_idle_storage(self):
+        path = "/api/updates/recovery"
+        headers = {"Origin": self.base_url, "X-Artemis-Device-View": "houston"}
+        body = {"action": "rollback", "target": "rootfs.1", "confirmed": True}
+        with patch("webkiosk.recovery.rollback", return_value="Restarting") as switch:
+            self.assertEqual(self.request(path, body)[0], 403)
+            self.assertEqual(self.request(path, {"action": "rollback"}, headers=headers)[0], 409)
+            self.server.begin_storage_consumer("update:rauc")
+            self.assertEqual(self.request(path, body, headers=headers)[0], 409)
+            self.server.complete_storage_consumer("update:rauc")
+            switch.assert_not_called()
+            self.server.begin_storage_consumer("app:houston:123")
+            status, reply = self.request(path, body, headers=headers)
+            self.assertEqual(status, 200, reply)
+            switch.assert_called_once_with("rootfs.1")
+            self.assertNotIn("update:recovery", self.server.storage_consumers)
+
     def test_samples_require_local_usb_and_preserve_collisions_across_retries(self):
         import wave
         inbox = self.files / "Imports/Samples"

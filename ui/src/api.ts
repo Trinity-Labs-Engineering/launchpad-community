@@ -433,3 +433,8 @@ export function fetchSamples(copy = false) {
     copy ? { method: 'POST', body: '{}' } : undefined,
   );
 }
+
+export function recoveryAction(action: 'inspect' | 'rollback' | 'browser' | 'rebuild', target?: string) {
+  return requestJson<{ current?: string; target?: string; version?: string; message?: string }>(
+    '/api/updates/recovery', { method: 'POST', body: JSON.stringify({ action, target, confirmed: action !== 'inspect' }) });
+}

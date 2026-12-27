@@ -69,6 +69,7 @@ import { AssetPage } from './AssetPages';
 import { ArchiveManager } from './ArchiveManager';
 import { FileLibraryNavigationContext, FileLibraryTitleContext, LibraryAction, type LibraryPage } from './FileLibrary';
 import { IrIcon, NamIcon, RecordingIcon } from './HoustonImportIcons';
+import { RecoveryActions } from './Recovery';
 import { UpdatesPage, type UpdateTab } from './UpdatesPage';
 import { UpdateDialog, UpdateProgressBar } from './UpdateDialog';
 import { ReleaseNotesDialog, routeReleaseNotesFootswitch } from './ReleaseNotesDialog';
@@ -2324,6 +2325,7 @@ function PowerPage({
         <LibraryAction icon={<SlidersHorizontal aria-hidden="true" />} disabled={busy} onClick={() => setCalibrating(true)}>
           Calibrate LEDs
         </LibraryAction>
+        <RecoveryActions system busy={busy} />
         <LibraryAction icon={<Languages aria-hidden="true" />} onClick={() => setLanguagesOpen(true)} disabled={busy}>
           Languages
         </LibraryAction>
@@ -2817,11 +2819,27 @@ function DeviceUpdates({ setStatus }: { setStatus: (message: string, tone?: Stat
   const { updateStatus, startRaucUpdate, setUpdateDismissed, updateOverlay } = useDeviceUpdates(setStatus);
   const previousBundle = useRef('');
   const [busy, setBusy] = useState('');
-  return <>
-    <UpdatesPage tab="wifi" busy={Boolean(busy)} update={updateStatus} previousUsbBundle={previousBundle}
-      onBusyChange={setBusy} onStartUpdate={startRaucUpdate} onShowStatus={() => setUpdateDismissed(false)} />
+  const [tab, setTab] = useState<UpdateTab | 'recovery'>('wifi');
+  const locked = Boolean(busy || updateStatus?.active || updateStatus?.firmware?.active || updateStatus?.rebootRequired);
+  useEffect(() => {
+    const report = () => window.parent.postMessage({ type: 'artemis-update-state', tab, locked }, '*');
+    const receive = (event: MessageEvent) => {
+      if (event.source !== window.parent || !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(event.origin)) return;
+      if (event.data?.type === 'artemis-update-query') report();
+      if (event.data?.type !== 'artemis-update-select' || locked || document.querySelector('dialog[open], [role="dialog"]')) return;
+      const next = event.data.tab;
+      if (next === 'wifi' || next === 'usb' || next === 'recovery') setTab(next);
+    };
+    window.addEventListener('message', receive);
+    report();
+    return () => window.removeEventListener('message', receive);
+  }, [tab, locked]);
+  return <div className="device-updates">
+    {tab === 'recovery' ? <main className="repair-actions"><RecoveryActions busy={locked} /></main> :
+      <UpdatesPage key={tab} tab={tab} busy={Boolean(busy)} update={updateStatus} previousUsbBundle={previousBundle}
+        onBusyChange={setBusy} onStartUpdate={startRaucUpdate} onShowStatus={() => setUpdateDismissed(false)} />}
     {updateOverlay}
-  </>;
+  </div>;
 }
 
 function DeviceUsb({ setStatus }: { setStatus: (message: string, tone?: StatusTone) => void }) {

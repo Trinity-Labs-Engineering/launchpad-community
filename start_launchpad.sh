@@ -281,7 +281,7 @@ fi
 startup_stage python-selection finished
 
 assets_valid() {
-  "$PYTHON_BIN" "$ASSET_VALIDATOR" "$ROOT_DIR/ui/dist" "$ROOT_DIR/webkiosk/dismiss_extension"
+  "$PYTHON_BIN" "$ASSET_VALIDATOR" "${LAUNCHPAD_UI_DIST:-$ROOT_DIR/ui/dist}" "${LAUNCHPAD_EXTENSION_DIR:-$ROOT_DIR/webkiosk/dismiss_extension}"
 }
 
 startup_stage assets-validation started

@@ -210,12 +210,6 @@ class RecoveryTerminal(Gtk.Window):
 
     def _spawn_shell(self) -> None:
         command = os.environ.get("ARTEMIS_RECOVERY_COMMAND", str(DEFAULT_COMMAND))
-        shell_command = (
-            'printf "Artemis native recovery terminal\\n\\n"; '
-            '"$ARTEMIS_RECOVERY_COMMAND"; status=$?; '
-            'printf "\\nRecovery tool exited with status %s. An interactive shell is now available.\\n" "$status"; '
-            'exec /bin/bash --noprofile --norc'
-        )
         env = os.environ.copy()
         env["ARTEMIS_RECOVERY_COMMAND"] = command
         env["ARTEMIS_RECOVERY_FIRMWARE_SOCKET"] = str(self.firmware_control.path)
@@ -226,7 +220,7 @@ class RecoveryTerminal(Gtk.Window):
         self.terminal.spawn_async(
             Vte.PtyFlags.DEFAULT,
             str(APP_DIR),
-            ["/bin/bash", "--noprofile", "--norc", "-c", shell_command],
+            [command],
             envv,
             GLib.SpawnFlags.DEFAULT,
             None,

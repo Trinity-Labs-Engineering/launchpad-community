@@ -94,7 +94,7 @@ if __name__ == "__main__":
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8764
-UI_DIST_DIR = ROOT_DIR / "ui" / "dist"
+UI_DIST_DIR = Path(os.getenv("LAUNCHPAD_UI_DIST") or ROOT_DIR / "ui" / "dist")
 HOUSTON_LAUNCH_DELAY_SECONDS = float(os.getenv("LAUNCHPAD_HOUSTON_LAUNCH_DELAY_SECONDS", "0.15"))
 HOUSTON_LAUNCH_TIMEOUT_SECONDS = float(os.getenv("LAUNCHPAD_HOUSTON_LAUNCH_TIMEOUT_SECONDS", "30"))
 GROOVEBOX_LAUNCH_DELAY_SECONDS = float(os.getenv("LAUNCHPAD_GROOVEBOX_LAUNCH_DELAY_SECONDS", "0.15"))
@@ -156,6 +156,7 @@ class LaunchpadServer(ThreadingHTTPServer):
         self.native_recovery_requested = threading.Event()
         self.houston_boot_active = False
         self.houston_boot_release = False
+        self.repair_pending = threading.Event()
         self.houston_exited = threading.Event()
         self.ui_ready = threading.Event()
         self.ui_ready_lock = threading.Lock()
@@ -1350,6 +1351,16 @@ class LaunchpadRequestHandler(BaseHTTPRequestHandler):
                 self.send_error_json(HTTPStatus.CONFLICT, str(exc))
             return
 
+        if path_parts == ["api", "updates", "recovery"]:
+            host = self.headers.get("Host", "")
+            if (not self._is_local_ui_request() or self.headers.get_content_type() != "application/json"
+                    or host not in {f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}"}
+                    or self.headers.get("Origin") != f"http://{host}"):
+                self.send_error_json(HTTPStatus.FORBIDDEN, "Use the Artemis touchscreen.")
+                return
+            self.handle_recovery_action(body)
+            return
+
         if path_parts == ["api", "recovery", "heartbeat"]:
             runtime = str(body.get("runtime") or "").strip().lower()
             if runtime == "launchpad" and str(body.get("instanceId") or "") != self.server.instance_id:
@@ -1414,6 +1425,9 @@ class LaunchpadRequestHandler(BaseHTTPRequestHandler):
                 "graph": graph_result.__dict__,
                 "firmware": firmware_result.__dict__,
             }, status=HTTPStatus.OK if graph_result.ok and firmware_result.ok else HTTPStatus.SERVICE_UNAVAILABLE)
+            if self.server.repair_pending.is_set():
+                self.server.repair_pending.clear()
+                self.server.request_shutdown_soon()
             return
 
         if path_parts == ["api", "audio", "volume"]:
@@ -2423,6 +2437,40 @@ class LaunchpadRequestHandler(BaseHTTPRequestHandler):
         first = {key: bundles[0][key] for key in ("path", "name")} if bundles else None
         self.send_json({"ok": True, "bundles": bundles, "bundle": first})
 
+    def handle_recovery_action(self, body: dict[str, Any]) -> None:
+        from webkiosk import recovery
+        action = body.get("action")
+        try:
+            if action == "inspect":
+                self.send_json({"ok": True, **recovery.rollback_target()})
+                return
+            if action not in ("rollback", "browser", "rebuild") or body.get("confirmed") is not True:
+                raise ValueError("Confirm the recovery action first.")
+            with self.server.storage_lock:
+                update = self.server.update_manager.snapshot()
+                if (self._device_storage_consumers() or self.server.online_updates.snapshot().get("active")
+                        or update.get("active") or update.get("rebootRequired")
+                        or (update.get("firmware") or {}).get("active")):
+                    raise RuntimeError("Finish the active operation before recovery.")
+                self._require_local_user_files()
+                self.server.begin_storage_consumer("update:recovery")
+            try:
+                if action == "rollback":
+                    message = recovery.rollback(body.get("target"))
+                elif action == "browser":
+                    message = recovery.fresh_profile()
+                else:
+                    message = recovery.rebuild()
+            finally:
+                self.server.complete_storage_consumer("update:recovery")
+            if action != "rollback" and not self.server.houston_boot_active:
+                # A normal Apps launch leaves an existing Chromium behind
+                # Houston. Pick up staged assets after the audio handoff.
+                self.server.repair_pending.set()
+            self.send_json({"ok": True, "message": message})
+        except (FileManagerError, RuntimeError, ValueError, OSError, subprocess.SubprocessError) as exc:
+            self.send_error_json(HTTPStatus.CONFLICT, str(exc))
+
     def handle_online_update(self, action: str) -> None:
         with self.server.storage_lock:
             try:
@@ -3149,6 +3197,15 @@ def main() -> int:
 
     browser_launch_failed = False
     if not args.no_kiosk and not server.shutdown_requested.is_set():
+        # Houston may have staged offline repairs while its embedded updater
+        # was using this server. Switch only when opening the standalone UI.
+        from webkiosk import recovery, website_catalog
+        repaired = recovery.runtime() / "current"
+        if (repaired / "ui/dist/index.html").is_file():
+            server.static_dir = (repaired / "ui/dist").resolve()
+            website_catalog.KIOSK_DISMISS_EXTENSION_DIR = repaired / "webkiosk/dismiss_extension"
+        if (recovery.runtime() / "browser").is_dir():
+            os.environ["LAUNCHPAD_CHROMIUM_PROFILE_DIR"] = str((recovery.runtime() / "browser").resolve())
         # Start supervision before Chromium paints so a startup-time white
         # screen is recoverable even if the React readiness callback never ran.
         server.expect_runtime("launchpad", "Launchpad")

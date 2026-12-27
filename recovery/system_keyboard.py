@@ -15,7 +15,7 @@ from recovery_terminal import (
 )
 
 
-def show_keyboard_toggle(owner: select.poll, *, start_open: bool = False) -> None:
+def show_keyboard_toggle(owner: select.poll, *, start_open: bool = False, password: bool = False) -> None:
     toggle = Gtk.Window(title="Artemis On-Screen Keyboard")
     toggle.set_decorated(False)
     toggle.set_resizable(False)
@@ -27,7 +27,7 @@ def show_keyboard_toggle(owner: select.poll, *, start_open: bool = False) -> Non
     GtkLayerShell.set_keyboard_mode(toggle, GtkLayerShell.KeyboardMode.NONE)
     toggle.connect("destroy", Gtk.main_quit)
 
-    keyboard = RecoveryKeyboard(Gtk.main_quit if start_open else toggle.show_all, clipboard_tools=True)
+    keyboard = RecoveryKeyboard(Gtk.main_quit if start_open else toggle.show_all, clipboard_tools=not password)
     button = Gtk.Button(label="⌨")
     button.set_tooltip_text("Show on-screen keyboard")
     button.set_focus_on_click(False)
@@ -59,6 +59,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("owner_pid", type=int)
     parser.add_argument("--show", action="store_true")
+    parser.add_argument("--password", action="store_true")
     args = parser.parse_args()
     runtime = Path(os.environ["XDG_RUNTIME_DIR"])
     display = Path(os.environ["WAYLAND_DISPLAY"]).name
@@ -78,7 +79,7 @@ def main() -> int:
             if not owner.poll(0):
                 check_runtime()
                 install_styles()
-                show_keyboard_toggle(owner, start_open=args.show)
+                show_keyboard_toggle(owner, start_open=args.show, password=args.password)
     finally:
         os.close(owner_fd)
     return 0
