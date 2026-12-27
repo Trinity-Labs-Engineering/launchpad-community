@@ -4,15 +4,31 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
+import stat
 import tempfile
 
 
+def _preserve_conflict(path: Path, *, directory: bool) -> None:
+    """Move unexpected entries aside without following links or clearing the profile."""
+    try:
+        mode = path.lstat().st_mode
+    except FileNotFoundError:
+        return
+    expected = stat.S_ISDIR if directory else stat.S_ISREG
+    if expected(mode):
+        return
+    backup = Path(tempfile.mkdtemp(prefix=".launchpad-extension-backup-", dir=path.parent)) / path.name
+    path.rename(backup)
+    logging.getLogger(__name__).warning("Preserved conflicting kiosk extension entry at %s", backup)
+
+
 def _write_if_changed(path: Path, content: bytes) -> None:
+    _preserve_conflict(path, directory=False)
     if path.is_file() and path.read_bytes() == content:
         return
-    path.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
     try:
         with os.fdopen(descriptor, "wb") as output:
@@ -52,6 +68,14 @@ def prepare_kiosk_extension(source_dir: Path, profile_dir: Path) -> Path:
     assets[worker_name] = assets[worker.as_posix()]
     manifest["background"]["service_worker"] = worker_name
     runtime_dir = profile_dir / "LaunchpadExtension"
+    # Check parents first so a stale link cannot redirect writes outside the extension.
+    directories = {Path(".")}
+    for name in assets:
+        directories.update(Path(name).parents)
+    for relative in sorted(directories):
+        directory = runtime_dir / relative
+        _preserve_conflict(directory, directory=True)
+        directory.mkdir(parents=True, exist_ok=True)
     for name, content in assets.items():
         if name != "manifest.json":
             _write_if_changed(runtime_dir / name, content)

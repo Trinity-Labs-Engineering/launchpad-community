@@ -28,6 +28,41 @@ class BrowserExtensionTests(unittest.TestCase):
         manifest = json.loads((runtime / "manifest.json").read_text())
         return runtime, runtime / manifest["background"]["service_worker"]
 
+    def test_blocked_extension_directory_repairs_once_across_restarts(self):
+        self.profile.mkdir()
+        obstruction = self.profile / "LaunchpadExtension"
+        obstruction.write_bytes(b"unexpected file")
+        cookies = self.profile / "Default" / "Cookies"
+        cookies.parent.mkdir()
+        cookies.write_bytes(b"website sign-ins")
+        runtime, worker = self.prepare()
+        self.assertEqual(runtime, obstruction)
+        self.assertTrue(worker.is_file())
+        self.assertEqual(self.prepare(), (runtime, worker))
+        saved, = self.profile.glob(".launchpad-extension-backup-*/LaunchpadExtension")
+        self.assertEqual(saved.read_bytes(), b"unexpected file")
+        self.assertEqual(cookies.read_bytes(), b"website sign-ins")
+
+    def test_linked_extension_does_not_write_to_target(self):
+        self.profile.mkdir()
+        outside = self.root / "outside"
+        outside.mkdir()
+        (self.profile / "LaunchpadExtension").symlink_to(outside)
+        runtime, worker = self.prepare()
+        self.assertFalse(runtime.is_symlink())
+        self.assertTrue(worker.is_file())
+        self.assertEqual(list(outside.iterdir()), [])
+
+    def test_conflicting_asset_directory_is_preserved(self):
+        runtime, worker = self.prepare()
+        worker.unlink()
+        worker.mkdir()
+        (worker / "keep").write_bytes(b"original")
+        self.assertEqual(self.prepare(), (runtime, worker))
+        self.assertTrue(worker.is_file())
+        saved, = runtime.glob(".launchpad-extension-backup-*/*/keep")
+        self.assertEqual(saved.read_bytes(), b"original")
+
     def test_background_update_changes_script_url_without_changing_extension_path(self):
         runtime, original_worker = self.prepare()
         original_manifest = json.loads((runtime / "manifest.json").read_text())
